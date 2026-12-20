@@ -7,6 +7,7 @@
 <center>
     <h1>Welcome {{user.username}}</h1>
     <p>Welcome to your hospital appointment dashboard.</p>
+    <p>Pending: {{ pending_appointments }} | Approved: {{ approved_appointments }} | Completed: {{ completed_appointments }}</p>
     <a href="{% url "doctors" %}">
         Find a Doctor
     </a>

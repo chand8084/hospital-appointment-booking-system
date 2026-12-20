@@ -482,3 +482,41 @@ footer p {
 .logout-btn:hover {
     background-color: #b02a37 !important;
 }
+
+.password-checklist {
+    display: block;
+    margin-top: 8px;
+    text-align: left;
+    font-size: 0.85rem;
+}
+.password-checklist span {
+    display: block;
+    color: #526777;
+}
+.password-checklist span::before {
+    content: "○ ";
+}
+.password-checklist .checklist-heading::before {
+    content: none;
+}
+.password-checklist .is-satisfied {
+    color: #217346;
+}
+.password-checklist .is-satisfied::before {
+    content: "✓ ";
+}
+.password-help {
+    margin-top: 16px;
+    text-align: left;
+}
+.password-help summary {
+    cursor: pointer;
+}
+.field-feedback, .errorlist {
+    color: #a12323;
+    font-size: 0.9rem;
+}
+.field-feedback:not(:empty) {
+    display: block;
+    margin-top: 4px;
+}

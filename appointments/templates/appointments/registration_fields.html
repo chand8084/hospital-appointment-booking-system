@@ -1,0 +1,22 @@
+{% load static %}
+{% for field in form %}
+    <p>
+        {{ field.label_tag }}
+        {{ field }}
+        {{ field.errors }}
+        {% if field.name == 'password1' %}
+            <span class="password-checklist" aria-live="polite">
+                <span class="checklist-heading">Password suggestions</span>
+                <span data-rule="length">At least 8 characters</span>
+                <span data-rule="letter">Contains a letter</span>
+                <span data-rule="number">Contains a number</span>
+            </span>
+        {% elif field.name == 'password2' %}
+            <span class="password-checklist" aria-live="polite">
+                <span data-rule="match">Passwords match</span>
+            </span>
+        {% endif %}
+    </p>
+{% endfor %}
+{{ form.non_field_errors }}
+<script src="{% static 'appointments/js/password-checklist.js' %}" defer></script>

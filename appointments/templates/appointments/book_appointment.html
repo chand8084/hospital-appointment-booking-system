@@ -13,28 +13,32 @@ Book Appointment
 
         <form method="POST">
             {% csrf_token %}
+            {{ form.non_field_errors }}
 
             <label for="appointment_date">Appointment Date</label>
             <select id="appointment_date" name="appointment_date" required>
                 <option value="">Select Date</option>
                 {% for availability in availabilities %}
-                    <option value="{{ availability.date }}">
+                    <option value="{{ availability.date|date:'Y-m-d' }}" {% if form.appointment_date.value == availability.date|date:'Y-m-d' %}selected{% endif %}>
                         {{ availability.date }} ({{ availability.start_time }} - {{ availability.end_time }})
                     </option>
                 {% empty %}
                     <option value="">No available dates</option>
                 {% endfor %}
             </select>
+            {{ form.appointment_date.errors }}
 
             <br><br>
 
             <label for="appointment_time">Appointment Time</label>
-            <input type="time" id="appointment_time" name="appointment_time" required>
+            <input type="time" id="appointment_time" name="appointment_time" value="{{ form.appointment_time.value|default_if_none:'' }}" required>
+            {{ form.appointment_time.errors }}
 
             <br><br>
 
             <label for="reason">Reason</label>
-            <textarea id="reason" name="reason" placeholder="Enter reason for appointment" required></textarea>
+            <textarea id="reason" name="reason" placeholder="Enter reason for appointment" required>{{ form.reason.value|default_if_none:'' }}</textarea>
+            {{ form.reason.errors }}
 
             <br>
 

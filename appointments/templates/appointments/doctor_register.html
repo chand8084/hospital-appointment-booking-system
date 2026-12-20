@@ -1,0 +1,15 @@
+{% extends 'appointments/base.html' %}
+{% block title %}Doctor Registration{% endblock %}
+{% block content %}
+<div class="auth-container">
+    <div class="auth-card">
+        <h1>Create Doctor Account</h1>
+        <form method="post">
+            {% csrf_token %}
+            {% include 'appointments/registration_fields.html' %}
+            <button type="submit">Register</button>
+        </form>
+        <p><a href="{% url 'doctor_login' %}">Already have a doctor account? Log in</a></p>
+    </div>
+</div>
+{% endblock %}

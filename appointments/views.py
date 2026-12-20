@@ -1,8 +1,10 @@
 from django.shortcuts import render, redirect,get_object_or_404
-from django.contrib.auth.models import User
 from django.contrib.auth import authenticate
 from django.contrib.auth import login, logout
 from django.contrib import messages
+from django.db import transaction
+from .notifications import send_welcome_email, send_booking_emails
+from .forms import PatientRegistrationForm, DoctorRegistrationForm, AvailabilityForm, BookingForm
 from .models import Doctor
 from .models import Patient
 from .models import Appointment
@@ -11,43 +13,30 @@ from .models import Availability
 def home_view(request):
     return render(request,'appointments/home.html')
 
+
+def register_doctor(request):
+    form = DoctorRegistrationForm(request.POST if request.method == 'POST' else None)
+    if request.method == 'POST' and form.is_valid():
+        with transaction.atomic():
+            user = form.save()
+            send_welcome_email(user, 'doctor')
+        messages.success(request, 'Doctor registration successful.')
+        return redirect('doctor_login')
+    return render(request, 'appointments/doctor_register.html', {'form': form})
+
 def register_user(request):
-    if request.method=='POST':
-
-        # get data submitted from the form
-        username=request.POST.get('username')
-        password=request.POST.get('password')
-        email=request.POST.get('email')
-        phone=request.POST.get('phone')
-        age=request.POST.get('age')
-        gender=request.POST.get('gender')
-        address=request.POST.get('address')
-
-        if User.objects.filter(username=username).exists():
-            messages.error(request,'Username already exists')
-            return redirect('register')
-
-        
-        user=User.objects.create_user(
-            username=username,
-            email=email,
-            password=password
-        )
-
-        Patient.objects.create(
-            user=user,
-            phone=phone,
-            age=age,
-            gender=gender,
-            address=address
-        )
-
-        messages.success(
-            request,'Registration successful.'
-        )
+    form = PatientRegistrationForm(request.POST if request.method == 'POST' else None)
+    if request.method == 'POST' and form.is_valid():
+        with transaction.atomic():
+            user = form.save()
+            Patient.objects.create(user=user, **{
+                field: form.cleaned_data[field]
+                for field in ('phone', 'age', 'gender', 'address')
+            })
+            send_welcome_email(user, 'patient')
+        messages.success(request, 'Registration successful.')
         return redirect('login')
-
-    return render(request,'appointments/register.html')
+    return render(request, 'appointments/register.html', {'form': form})
 
 
 def login_user(request):
@@ -63,7 +52,7 @@ def login_user(request):
 
         if user is not None:
             login(request,user)
-            return redirect('dashboard')
+            return redirect('doctor_dashboard' if hasattr(user, 'doctor') else 'dashboard')
         else:
             messages.error(
                 request,
@@ -149,30 +138,28 @@ def book_appointment(request,doctor_id):
     ).order_by('date','start_time')
 
     if request.method=='POST':
-        appointment_date=request.POST.get(
-            'appointment_date'
-        )
-        appointment_time=request.POST.get('appointment_time')
-
-        reason=request.POST.get('reason')
+        form = BookingForm(request.POST)
+        if not form.is_valid():
+            return render(request, 'appointments/book_appointment.html', {
+                'doctor': doctor, 'availabilities': availabilities, 'form': form
+            })
+        appointment_date = form.cleaned_data['appointment_date']
+        appointment_time = form.cleaned_data['appointment_time']
+        reason = form.cleaned_data['reason']
 
         available = Availability.objects.filter(
             doctor=doctor,
             date=appointment_date,
             start_time__lte=appointment_time,
-            end_time__gte=appointment_time,
+            end_time__gt=appointment_time,
             is_available=True
         ).exists()
 
         if not available:
-            messages.error(
-                request,
-                'Doctor is not available at this date and time.'
-            )
-            return redirect(
-                'book_appointment',
-                doctor_id=doctor.id
-            )
+            form.add_error(None, 'Doctor is not available at this date and time.')
+            return render(request, 'appointments/book_appointment.html', {
+                'doctor': doctor, 'availabilities': availabilities, 'form': form
+            })
 
         existing_appointment=Appointment.objects.filter(
             doctor=doctor,
@@ -182,13 +169,21 @@ def book_appointment(request,doctor_id):
         ).exists()
 
         if existing_appointment:
-            messages.error(
-                request,
-                'This time slot is already booked'
-            )
-            return redirect('book_appointment',doctor_id=doctor.id)
+            form.add_error(None, 'This time slot is already booked.')
+            return render(request, 'appointments/book_appointment.html', {
+                'doctor': doctor, 'availabilities': availabilities, 'form': form
+            })
 
-        Appointment.objects.create(
+        if Appointment.objects.filter(
+            patient=patient, appointment_date=appointment_date,
+            appointment_time=appointment_time, status__in=['Pending', 'Approved']
+        ).exists():
+            form.add_error('appointment_time', 'You already have an appointment at this time.')
+            return render(request, 'appointments/book_appointment.html', {
+                'doctor': doctor, 'availabilities': availabilities, 'form': form
+            })
+
+        appointment = Appointment.objects.create(
             patient=patient,
             doctor=doctor,
             appointment_time=appointment_time,
@@ -196,6 +191,7 @@ def book_appointment(request,doctor_id):
             reason=reason,
             status='Pending'
         )
+        send_booking_emails(appointment)
         messages.success(
             request,
             'Appointment booked successfully.'
@@ -203,7 +199,7 @@ def book_appointment(request,doctor_id):
 
         return redirect('my_appointments')
     return render(request,'appointments/book_appointment.html',
-                  {'doctor':doctor,'availabilities': availabilities})
+                  {'doctor':doctor,'availabilities': availabilities, 'form': BookingForm()})
 
 def my_appointments(request):
     if not request.user.is_authenticated:
@@ -345,24 +341,14 @@ def doctor_availability(request):
         user=request.user
     )
 
-    if request.method == 'POST':
-        date = request.POST.get('date')
-        start_time = request.POST.get('start_time')
-        end_time = request.POST.get('end_time')
-
-        Availability.objects.create(
-            doctor=doctor,
-            date=date,
-            start_time=start_time,
-            end_time=end_time,
-            is_available=True
-        )
-
-        messages.success(
-            request,
-            'Availability added successfully.'
-        )
-
+    form = AvailabilityForm(request.POST if request.method == 'POST' else None,
+                            instance=Availability(doctor=doctor),
+                            initial={'is_available': True})
+    if request.method == 'POST' and form.is_valid():
+        availability = form.save(commit=False)
+        availability.doctor = doctor
+        availability.save()
+        messages.success(request, 'Availability added successfully.')
         return redirect('doctor_availability')
 
     availabilities = Availability.objects.filter(
@@ -377,7 +363,8 @@ def doctor_availability(request):
         'appointments/doctor_availability.html',
         {
             'doctor': doctor,
-            'availabilities': availabilities
+            'availabilities': availabilities,
+            'form': form
         }
     )
 
@@ -397,13 +384,10 @@ def edit_availability(request, availability_id):
         doctor=doctor
     )
 
-    if request.method == 'POST':
-        availability.date = request.POST.get('date')
-        availability.start_time = request.POST.get('start_time')
-        availability.end_time = request.POST.get('end_time')
-        availability.is_available = request.POST.get('is_available') == 'on'
-
-        availability.save()
+    form = AvailabilityForm(request.POST if request.method == 'POST' else None,
+                            instance=availability)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
 
         messages.success(
             request,
@@ -416,7 +400,8 @@ def edit_availability(request, availability_id):
         request,
         'appointments/edit_availability.html',
         {
-            'availability': availability
+            'availability': availability,
+            'form': form
         }
     )
 

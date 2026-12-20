@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 from pathlib import Path
+import os
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -123,8 +124,23 @@ STATIC_URL = 'static/'
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+GMAIL_ADDRESS = 'astrahac0@gmail.com'
+EMAIL_BACKEND_NAME = os.environ.get(
+    'HOSPITAL_EMAIL_BACKEND',
+    'django.core.mail.backends.smtp.EmailBackend' if os.environ.get('HOSPITAL_EMAIL_PASSWORD')
+    else 'django.core.mail.backends.console.EmailBackend',
+)
+MAILERS = {'default': {'BACKEND': EMAIL_BACKEND_NAME}}
+if EMAIL_BACKEND_NAME == 'django.core.mail.backends.smtp.EmailBackend':
+    MAILERS['default']['OPTIONS'] = {
+        'host': os.environ.get('HOSPITAL_EMAIL_HOST', 'smtp.gmail.com'),
+        'port': int(os.environ.get('HOSPITAL_EMAIL_PORT', '587')),
+        'username': os.environ.get('HOSPITAL_EMAIL_USERNAME', GMAIL_ADDRESS),
+        'password': os.environ.get('HOSPITAL_EMAIL_PASSWORD', ''),
+        'use_tls': os.environ.get('HOSPITAL_EMAIL_TLS', 'true').lower() == 'true',
+        'timeout': 10,
+    }
+
+DEFAULT_FROM_EMAIL = os.environ.get(
+    'HOSPITAL_FROM_EMAIL', f'Hospital Appointments <{GMAIL_ADDRESS}>'
+)

@@ -13,7 +13,7 @@ class Doctor(models.Model):
     )
     name=models.CharField(max_length=100)
     email=models.EmailField(unique=True)
-    phone=models.CharField(max_length=15)
+    phone=models.CharField(max_length=16)
     specialization=models.CharField(max_length=100)
     qualification=models.CharField(max_length=100)
     experience=models.PositiveIntegerField()
@@ -27,7 +27,7 @@ class Doctor(models.Model):
 class Patient(models.Model):
     # connect patient with django built in user
     user=models.OneToOneField(User, on_delete=models.CASCADE)
-    phone=models.CharField(max_length=15)
+    phone=models.CharField(max_length=16)
     age=models.PositiveIntegerField()
     gender=models.CharField(max_length=20)
     address=models.TextField()

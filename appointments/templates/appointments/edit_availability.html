@@ -12,27 +12,7 @@ Edit Availability
         <form method="POST">
             {% csrf_token %}
 
-            <label for="date">Date</label>
-            <input type="date" id="date" name="date" value="{{ availability.date|date:'Y-m-d' }}" required>
-
-            <br><br>
-
-            <label for="start_time">Start Time</label>
-            <input type="time" id="start_time" name="start_time" value="{{ availability.start_time|time:'H:i' }}" required>
-
-            <br><br>
-
-            <label for="end_time">End Time</label>
-            <input type="time" id="end_time" name="end_time" value="{{ availability.end_time|time:'H:i' }}" required>
-
-            <br><br>
-
-            <label>
-                <input type="checkbox" name="is_available" {% if availability.is_available %}checked{% endif %}>
-                Available
-            </label>
-
-            <br><br>
+            {{ form.as_p }}
 
             <button type="submit">Update Availability</button>
         </form>
